@@ -339,7 +339,53 @@ function out(){var r=calcResult(),o=$('c-out'),c=chemOf(),U=r.unit;if(!o)return;
 /* ---- PPE section: NIOSH NPG Personal Protection/Sanitation + respirator recommendations, NIOSH CPC barriers, ERG guide Protective Clothing ---- */
 function srcTag(t){return ' <span class="chip" style="font-size:13px">'+esc(t)+'</span>';}
 function ergPC(gn){var g=G[gnum(gn)];if(!g||g.blank)return '';var m=/<h3>PROTECTIVE CLOTHING<\/h3>([\s\S]*?)(?=<h3>|<h2|<\/section>)/.exec(g.h);return m?m[1]:'';}
+/* ---- Minimum PPE box: built only from the NIOSH Pocket Guide (NPG), NIOSH chemical protective clothing (CPC) and ERG 2024 data already in this app ---- */
+function minPpeHtml(c){var N=npg(),pp=c.pp||{},P=N.pc,k=c.k,rr=c.rr||[],h='';
+ var ln=function(lab,body,src){return '<p style="margin:8px 0"><b>'+esc(lab)+':</b> '+body+(src?srcTag(src):'')+'</p>';};
+ var isR=function(it){var t=N.rt[it[1]]||'';return /respirator|breathing apparatus/i.test(t)&&!/^Click here/.test(t);};
+ var item=function(it){return (it[0]?'(APF = '+esc(it[0])+') ':'')+esc(N.rt[it[1]]);};
+ var isMk=function(hd){return hd==='NIOSH'||hd==='OSHA'||hd==='NIOSH/OSHA';};
+ var HCAP=/^At concentrations above the NIOSH REL/,low=-1,em=-1,mk='',ctx='',mk0='',ctx0='',note='';
+ rr.forEach(function(s,i){var hd=N.rh[s[0]],ri=s[1].filter(isR);
+  if(!ri.length){if(isMk(hd))mk=hd,ctx=ctx;else if(hd&&!/^(Escape|Emergency)/.test(hd))ctx=hd;else if(!hd&&s[1].length&&!note)note=N.rt[s[1][0][1]]||'';return;}
+  if(isMk(hd))mk=hd;
+  if(low<0&&!/^(Escape|Emergency)/.test(hd)){low=i;mk0=mk;ctx0=ctx;}});
+ if(low>=0)rr.forEach(function(s,i){if(em<0&&i>low&&/^Emergency/.test(N.rh[s[0]])&&s[1].some(isR))em=i;});
+ if(low>=0&&em<0&&HCAP.test(N.rh[rr[low][0]]))em=low;
+ if(low<0&&em<0)rr.forEach(function(s,i){if(em<0&&/^Emergency/.test(N.rh[s[0]])&&s[1].some(isR))em=i;});
+ var sym=false,chk=function(t){if(/[*£¿†]/.test(t))sym=true;};
+ if(low<0&&em<0){h+=ln('Breathing','NIOSH lists no respirator recommendation for this entry'+(note?' (the NPG entry reads &ldquo;'+esc(note)+'&rdquo;)':'')+'.','NIOSH NPG');}
+ else{
+  if(low>=0){var sec=rr[low],hd=N.rh[sec[0]],ri=sec[1].filter(isR),f=ri[0];chk(N.rt[f[1]]);
+   h+=ln('Breathing, lowest respirator option NIOSH lists','<b>'+esc(hd)+(ctx0?' ('+esc(ctx0)+')':'')+':</b> '+item(f)+(ri.length>1?'<br><span class="mut" style="font-size:15px">NIOSH lists '+ri.length+' options at this level; the first listed is shown. See the full NIOSH list below.</span>':'')+(mk0==='OSHA'?'<br><span class="mut" style="font-size:15px">The NPG lists this under its OSHA heading.</span>':''),'NIOSH NPG');}
+  else h+=ln('Breathing, lowest respirator option NIOSH lists','NIOSH lists no respirator recommendation below emergency or planned entry for this entry.','NIOSH NPG');
+  if(em>=0){var es=rr[em],ei=es[1].filter(isR);ei.forEach(function(it){chk(N.rt[it[1]]);});
+   h+=ln((em===low?'Breathing, pressure-demand options (same recommendation as above)':'Breathing, emergency or planned entry, pressure-demand options'),'<b>'+esc(N.rh[es[0]])+':</b><ul style="padding-left:20px;margin:4px 0 0">'+ei.map(function(it){return '<li style="margin-bottom:4px">'+item(it)+'</li>';}).join('')+'</ul>','NIOSH NPG');}
+  else h+=ln('Breathing, emergency or planned entry into unknown concentrations or IDLH conditions','NIOSH lists no separate recommendation for this entry.','NIOSH NPG');
+  if(sym)h+='<p class="mut" style="font-size:15px;margin:4px 0">* reported to cause eye irritation or damage; may require eye protection. £ causes eye irritation or damage; eye protection needed. ¿ only nonoxidizable sorbents allowed (not charcoal). † end of service life indicator (ESLI) required (NPG Introduction).</p>';
+  }
+ /* skin and eyes in NIOSH's own words */
+ var nr=function(v){return !v||v==='No recommendation';};
+ var sk=pp.Skin,cs=k&&k.s&&k.s!=='N.R.'?k.s:'';
+ if(!nr(sk))h+=ln('Skin',esc(sk)+(P['Skin: '+sk]?'<br><span class="mut" style="font-size:15px">'+esc(P['Skin: '+sk])+'</span>':''),'NIOSH NPG');
+ else if(cs)h+=ln('Skin','The NPG makes no skin recommendation. NIOSH CPC says: '+esc(cs),'NIOSH CPC');
+ else h+=ln('Skin','Not listed. '+esc(P['Skin: N.R']||'No recommendation is made specifying the need for personal protective equipment for the body.'),'NIOSH NPG');
+ var ey=pp.Eyes;
+ if(!nr(ey))h+=ln('Eyes',esc(ey)+(P['Eyes: '+ey]?'<br><span class="mut" style="font-size:15px">'+esc(P['Eyes: '+ey])+'</span>':''),'NIOSH NPG');
+ else h+=ln('Eyes','Not listed. '+esc(P['Eyes: N.R']||'No recommendation is made specifying the need for eye protection.'),'NIOSH NPG');
+ if(c.rel.sk||c.pel.sk)h+=ln('Skin notation','[skin] in the '+((c.rel.sk&&c.pel.sk)?'NIOSH REL and OSHA PEL':(c.rel.sk?'NIOSH REL':'OSHA PEL'))+': the substance can be absorbed through the skin','NIOSH NPG');
+ /* barrier materials */
+ if(k&&k.h8){var used=k.h8.map(function(m){return N.cl[m]?esc(m)+' = '+esc(N.cl[m]):esc(m);}).join('; ');
+  h+=ln('Recommended barrier materials, more than 8 hours to breakthrough',esc(k.h8.join(', '))+'<br><span class="mut" style="font-size:15px">'+used+'. Not valid for very thin natural rubber, neoprene, nitrile and PVC gloves (0.3 mm or less). Archived database: confirm with the vendor.</span>','NIOSH CPC');}
+ else if(k&&k.t)h+=ln('Barrier materials','No material is listed for more than 8 hours. NIOSH CPC barrier text: '+esc(k.t)+(k.h4?'<br><span class="mut" style="font-size:15px">Materials for 4 to 8 hours are listed in the clothing barriers section below.</span>':''),'NIOSH CPC');
+ else h+=ln('Barrier materials','Not listed. NIOSH CPC lists no barrier material or barrier text for this entry'+(k&&k.h4?' for more than 8 hours; materials for 4 to 8 hours are listed in the clothing barriers section below':'')+'.','NIOSH CPC');
+ /* ERG protective clothing, quoted */
+ var gs=[];(c.d||[]).forEach(function(d){if(gs.indexOf(gnum(d[1]))<0)gs.push(gnum(d[1]));});var any=false;
+ gs.forEach(function(g){var t=ergPC(g);if(t){any=true;h+='<div style="margin:8px 0"><b>Emergency Response Guidebook (ERG) 2024, Guide '+esc(g)+', Protective Clothing:</b>'+srcTag('ERG 2024')+'<blockquote style="margin:6px 0;padding-left:10px;border-left:3px solid var(--or)">'+t+'</blockquote></div>';}});
+ if(!any)h+=ln('ERG protective clothing',gs.length?'Not listed in the linked guide.':'Not listed. The NPG lists no DOT ID for this entry, so no ERG guide is linked.','ERG 2024');
+ return '<div id="c-minppe" style="margin:10px 0;padding:10px 12px;border:2px solid var(--or);border-radius:10px"><b style="font-size:20px">Minimum PPE</b><div class="mut" style="font-size:15px;margin:2px 0 6px">The least protective option each source lists, shown for quick reference. Each line names its source. No protection level is assigned. APF = assigned protection factor. IDLH = immediately dangerous to life or health. REL = NIOSH recommended exposure limit.</div>'+h+'<p class="mut" style="font-size:15px;margin:6px 0 0">Sources: National Institute for Occupational Safety and Health (NIOSH) Pocket Guide to Chemical Hazards (NPG); NIOSH Recommendations for Chemical Protective Clothing (CPC); Emergency Response Guidebook (ERG) 2024. Full details follow below.</p></div>';}
 function ppeHtml(c){var N=npg(),pp=c.pp||{},P=N.pc,h='<div class="card" id="c-ppe"><b style="font-size:19px">PPE for '+esc(c.n)+'</b>';
+ h+=minPpeHtml(c);
  var row=function(lab,val,src,def){return '<p style="margin:8px 0"><b>'+esc(lab)+':</b> '+esc(val)+srcTag(src)+(def?'<br><span class="mut" style="font-size:15px">'+esc(def)+'</span>':'')+'</p>';};
  if(pp.Skin)h+=row('Skin',pp.Skin,'NIOSH NPG',P['Skin: '+pp.Skin]||'');
  if(c.rel.sk||c.pel.sk)h+=row('Skin notation','[skin] in the '+((c.rel.sk&&c.pel.sk)?'NIOSH REL and OSHA PEL':(c.rel.sk?'NIOSH REL':'OSHA PEL'))+': the substance can be absorbed through the skin','NIOSH NPG');

@@ -339,6 +339,42 @@ function out(){var r=calcResult(),o=$('c-out'),c=chemOf(),U=r.unit;if(!o)return;
 /* ---- PPE section: NIOSH NPG Personal Protection/Sanitation + respirator recommendations, NIOSH CPC barriers, ERG guide Protective Clothing ---- */
 function srcTag(t){return ' <span class="chip" style="font-size:13px">'+esc(t)+'</span>';}
 function ergPC(gn){var g=G[gnum(gn)];if(!g||g.blank)return '';var m=/<h3>PROTECTIVE CLOTHING<\/h3>([\s\S]*?)(?=<h3>|<h2|<\/section>)/.exec(g.h);return m?m[1]:'';}
+/* ---- Military protective clothing line (v8): shown in the Minimum PPE box of every chemical, at Jacob's request. Source: US Army Medical Center of Excellence (MedCoE), Medical Management of Chemical Casualties Handbook, Chapter 9, Individual Protective Equipment ---- */
+function milPpeHtml(){var t=srcTag('US Army MedCoE IPE Ch 9');return '<div id="c-milppe" style="margin:6px 0 2px;padding:8px 10px;border:1px dashed var(--or);border-radius:8px"><p style="margin:0"><b>Military protective clothing:</b> JSLIST (Joint Service Lightweight Integrated Suit Technology) or a suitable substitute'+t+'</p><p style="margin:6px 0 0">Military ensemble: M50 Joint Service General Purpose Mask (JSGPM), JB2GU (JSLIST Block 2 Glove Upgrade) gloves and Alternative Footwear Solution (AFS) overboots. The JB2GU comes in a non-flame-resistant variant made of butyl rubber.'+t+'</p><p class="mut" style="font-size:15px;margin:6px 0 0">Public sources describe JSLIST protection against chemical and biological warfare agents. They do not rate it for most industrial chemicals, so use the NIOSH and ERG lines below for this chemical.'+t+'</p></div>';}
+/* ---- PPE level part (v8): ERG 2024 glossary definitions of protective clothing levels, with the breathing side matched to the NIOSH respirator option the Minimum PPE box shows. Not a level assigned by NIOSH or the ERG. ---- */
+function lvlKind(t){t=t||'';
+ if(/^Any self-contained breathing apparatus/.test(t))return /pressure-demand/.test(t)?'scba-pd':'scba';
+ if(/supplied-air/i.test(t))return 'sar';
+ if(/powered,? air-purifying/i.test(t))return 'papr';
+ if(/air-purifying|cartridge respirator|particulate respirator|quarter-mask/i.test(t))return 'apr';
+ return 'other';}
+function lvlPpeHtml(N,rr,low,em,ctx0){var gl=srcTag('ERG 2024 glossary'),np=srcTag('NIOSH NPG');
+ var first=function(i){if(i<0)return '';var ri=rr[i][1].filter(function(it){var t=N.rt[it[1]]||'';return /respirator|breathing apparatus/i.test(t)&&!/^Click here/.test(t);});return ri.length?N.rt[ri[0][1]]:'';};
+ var hdOf=function(i){return i<0?'':N.rh[rr[i][0]]+(ctx0&&i===low?' ('+ctx0+')':'');};
+ var AB=' The sources do not say whether the clothing must be totally encapsulating, so the suit decides: a totally encapsulating permeation-resistant suit is Level A, and a hooded splash suit is Level B.';
+ var IDLH='emergency or planned entry into unknown concentrations or IDLH conditions';
+ var m='';
+ if(low<0&&em<0){m='<b>Breathing match:</b> NIOSH lists no respirator recommendation for this entry, so the level cannot be matched from these sources. The four ERG definitions are listed below.'+np;}
+ else if(low<0){var ke=lvlKind(first(em));
+  m='<b>Breathing match:</b> NIOSH lists no respirator recommendation below '+IDLH+' for this entry. '+(ke==='scba-pd'?'For '+IDLH+', NIOSH lists pressure-demand SCBA, so the breathing side matches <b>Level A or Level B</b>.'+AB:ke==='scba'?'For '+IDLH+', NIOSH lists SCBA, so the breathing side matches <b>Level A or Level B</b>.'+AB:'The level cannot be matched from these sources.')+np;}
+ else{var kl=lvlKind(first(low)),hl=esc(hdOf(low));
+  if(em===low||kl==='scba-pd'||kl==='scba'){
+   var pd=kl==='scba-pd'?'pressure-demand self-contained breathing apparatus (SCBA)':'self-contained breathing apparatus (SCBA)';
+   m='<b>Breathing match:</b> The lowest respirator option NIOSH lists (<b>'+hl+'</b>) is '+pd+'. On the breathing side, that matches <b>Level A or Level B</b>.'+AB+np;}
+  else{var nm={apr:'an air-purifying respirator',papr:'a powered air-purifying respirator',sar:'a supplied-air respirator'}[kl]||'not a respirator type named in the glossary';
+   if(kl==='apr'||kl==='papr')m='<b>Breathing match:</b> The lowest respirator option NIOSH lists (<b>'+hl+'</b>) is '+nm+'. For that concentration range, the breathing side matches <b>Level C</b>.';
+   else m='<b>Breathing match:</b> The lowest respirator option NIOSH lists (<b>'+hl+'</b>) is '+nm+'. The ERG glossary defines Level A and Level B with SCBA, and it does not name a supplied-air respirator by itself, so that concentration range is not matched to a level here.';
+   if(em>=0){var ke2=lvlKind(first(em));
+    m+=' For '+IDLH+', NIOSH lists '+(ke2==='scba-pd'?'pressure-demand SCBA':'SCBA')+', so the breathing side matches <b>Level A or Level B</b>.'+AB;}
+   m+=np;}}
+ var defs=['Level A: SCBA plus totally encapsulating chemical resistant clothing (permeation resistant).',
+  'Level B: SCBA plus hooded chemical resistant clothing (splash suit).',
+  'Level C: Full or half-face respirator plus hooded chemical resistant clothing (splash suit).',
+  'Level D: Coverall, including structural firefighters\u2019 protective clothing (SFPC), with no respiratory protection.'];
+ return '<div id="c-ppelevel" style="margin:8px 0 2px;padding:8px 10px;border:1px solid var(--or);border-radius:8px"><p style="margin:0"><b>PPE level</b>'+gl+'</p>'
+  +'<p class="mut" style="font-size:15px;margin:4px 0">Matched from the Emergency Response Guidebook (ERG) 2024 glossary definitions of protective clothing levels and the NIOSH respirator recommendation in this box. It is not a level assigned by NIOSH or the ERG. The glossary says: &ldquo;One cannot assign a level of protection to clothing or respiratory devices separately.&rdquo; SCBA = self-contained breathing apparatus. SFPC = structural firefighters\u2019 protective clothing.</p>'
+  +'<p style="margin:6px 0">'+m+'</p>'
+  +'<p style="margin:6px 0 2px"><b>ERG 2024 glossary, protective clothing levels:</b>'+gl+'</p><ul style="padding-left:20px;margin:2px 0 0">'+defs.map(function(d){return '<li style="margin-bottom:3px">'+esc(d)+'</li>';}).join('')+'</ul></div>';}
 /* ---- Minimum PPE box: built only from the NIOSH Pocket Guide (NPG), NIOSH chemical protective clothing (CPC) and ERG 2024 data already in this app ---- */
 function minPpeHtml(c){var N=npg(),pp=c.pp||{},P=N.pc,k=c.k,rr=c.rr||[],h='';
  var ln=function(lab,body,src){return '<p style="margin:8px 0"><b>'+esc(lab)+':</b> '+body+(src?srcTag(src):'')+'</p>';};
@@ -383,7 +419,7 @@ function minPpeHtml(c){var N=npg(),pp=c.pp||{},P=N.pc,k=c.k,rr=c.rr||[],h='';
  var gs=[];(c.d||[]).forEach(function(d){if(gs.indexOf(gnum(d[1]))<0)gs.push(gnum(d[1]));});var any=false;
  gs.forEach(function(g){var t=ergPC(g);if(t){any=true;h+='<div style="margin:8px 0"><b>Emergency Response Guidebook (ERG) 2024, Guide '+esc(g)+', Protective Clothing:</b>'+srcTag('ERG 2024')+'<blockquote style="margin:6px 0;padding-left:10px;border-left:3px solid var(--or)">'+t+'</blockquote></div>';}});
  if(!any)h+=ln('ERG protective clothing',gs.length?'Not listed in the linked guide.':'Not listed. The NPG lists no DOT ID for this entry, so no ERG guide is linked.','ERG 2024');
- return '<div id="c-minppe" style="margin:10px 0;padding:10px 12px;border:2px solid var(--or);border-radius:10px"><b style="font-size:20px">Minimum PPE</b><div class="mut" style="font-size:15px;margin:2px 0 6px">The least protective option each source lists, shown for quick reference. Each line names its source. No protection level is assigned. APF = assigned protection factor. IDLH = immediately dangerous to life or health. REL = NIOSH recommended exposure limit.</div>'+h+'<p class="mut" style="font-size:15px;margin:6px 0 0">Sources: National Institute for Occupational Safety and Health (NIOSH) Pocket Guide to Chemical Hazards (NPG); NIOSH Recommendations for Chemical Protective Clothing (CPC); Emergency Response Guidebook (ERG) 2024. Full details follow below.</p></div>';}
+ return '<div id="c-minppe" style="margin:10px 0;padding:10px 12px;border:2px solid var(--or);border-radius:10px"><b style="font-size:20px">Minimum PPE</b><div class="mut" style="font-size:15px;margin:2px 0 6px">The least protective option each source lists, shown for quick reference. Each line names its source. No protection level is assigned. APF = assigned protection factor. IDLH = immediately dangerous to life or health. REL = NIOSH recommended exposure limit.</div>'+milPpeHtml()+lvlPpeHtml(N,rr,low,em,ctx0)+h+'<p class="mut" style="font-size:15px;margin:6px 0 0">Sources: National Institute for Occupational Safety and Health (NIOSH) Pocket Guide to Chemical Hazards (NPG); NIOSH Recommendations for Chemical Protective Clothing (CPC); Emergency Response Guidebook (ERG) 2024; US Army Medical Center of Excellence (MedCoE), Medical Management of Chemical Casualties Handbook, Chapter 9, Individual Protective Equipment (military protective clothing). Full details follow below.</p></div>';}
 function ppeHtml(c){var N=npg(),pp=c.pp||{},P=N.pc,h='<div class="card" id="c-ppe"><b style="font-size:19px">PPE for '+esc(c.n)+'</b>';
  h+=minPpeHtml(c);
  var row=function(lab,val,src,def){return '<p style="margin:8px 0"><b>'+esc(lab)+':</b> '+esc(val)+srcTag(src)+(def?'<br><span class="mut" style="font-size:15px">'+esc(def)+'</span>':'')+'</p>';};

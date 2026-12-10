@@ -3,7 +3,7 @@
    works with no internet. To ship an update, change CACHE_VERSION (see README.md). */
 'use strict';
 
-var CACHE_VERSION = 'v7';
+var CACHE_VERSION = 'v8';
 var CACHE_PREFIX = 'erg2024-pwa-';
 var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
